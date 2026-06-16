@@ -1,0 +1,21 @@
+# Local environment & secrets — machine-specific, never commit
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local tool / editor / OS state (yours, not the template's)
+.claude/settings.local.json
+.DS_Store
+.vscode/
+.idea/
+
+# Crawler run output you generate locally.
+# Anchored to the repo root (leading slash) so these NEVER match the
+# committed sample reports under docs/sample-reports/.
+/*.xlsx
+/*.jsonl
+/*.csv
+/urls.txt

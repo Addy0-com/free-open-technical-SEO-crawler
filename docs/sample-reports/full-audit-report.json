@@ -1,0 +1,972 @@
+{
+  "site": "http://localhost",
+  "generated_at": "2026-06-11T12:39:37+00:00",
+  "overall_score": 95,
+  "category_scores": {
+    "performance": 100,
+    "seo": 100,
+    "security": 83,
+    "accessibility": 100,
+    "best_practices": 95
+  },
+  "finding_totals": {
+    "critical": 10,
+    "warning": 37,
+    "info": 16
+  },
+  "top_findings": [
+    {
+      "code": "blocked-critical",
+      "count": 8,
+      "severity": "critical",
+      "message": "2 critical resource(s) failed to load"
+    },
+    {
+      "code": "render-blocking-script",
+      "count": 8,
+      "severity": "warning",
+      "message": "1 render-blocking script(s) in <head>"
+    },
+    {
+      "code": "no-csp",
+      "count": 8,
+      "severity": "warning",
+      "message": "No Content-Security-Policy header"
+    },
+    {
+      "code": "no-clickjack-protection",
+      "count": 8,
+      "severity": "warning",
+      "message": "No X-Frame-Options and no CSP frame-ancestors directive"
+    },
+    {
+      "code": "no-hsts",
+      "count": 8,
+      "severity": "warning",
+      "message": "No Strict-Transport-Security header (HSTS)"
+    },
+    {
+      "code": "no-referrer-policy",
+      "count": 8,
+      "severity": "info",
+      "message": "No Referrer-Policy header"
+    },
+    {
+      "code": "no-nosniff",
+      "count": 8,
+      "severity": "info",
+      "message": "No X-Content-Type-Options: nosniff header"
+    },
+    {
+      "code": "img-missing-alt",
+      "count": 2,
+      "severity": "warning",
+      "message": "1 <img> without alt attribute"
+    },
+    {
+      "code": "no-main-landmark",
+      "count": 1,
+      "severity": "warning",
+      "message": "Page has no <main> landmark"
+    },
+    {
+      "code": "heading-skip",
+      "count": 1,
+      "severity": "warning",
+      "message": "Heading levels skipped 1 time(s)"
+    },
+    {
+      "code": "form-input-unlabelled",
+      "count": 1,
+      "severity": "critical",
+      "message": "1 form input(s) without an associated label"
+    },
+    {
+      "code": "deprecated-html",
+      "count": 1,
+      "severity": "warning",
+      "message": "Deprecated HTML tags used: center"
+    },
+    {
+      "code": "no-viewport",
+      "count": 1,
+      "severity": "critical",
+      "message": "No <meta name=\"viewport\"> \u2014 page won't adapt to mobile"
+    }
+  ],
+  "pages": [
+    {
+      "url": "http://localhost:8765/",
+      "final_url": "http://localhost:8765/",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "Northwind Coffee \u2014 Speciality Beans & Brewing Gear",
+      "meta_description": "Freshly roasted speciality coffee and brewing equipment, shipped across the UK.",
+      "ttfb_ms": 8,
+      "fcp_ms": 64,
+      "lcp_ms": 64,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 335,
+      "performance_score": 100,
+      "audit": {
+        "overall": 95,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 100,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 64,
+            "si": null,
+            "lcp": 64,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 4,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 839,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/about.html",
+      "final_url": "http://localhost:8765/about.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "About \u2014 Northwind Coffee",
+      "meta_description": "Our story: a small London roastery obsessed with freshness.",
+      "ttfb_ms": 7.800000000745058,
+      "fcp_ms": 64,
+      "lcp_ms": 64,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 0,
+      "performance_score": 100,
+      "audit": {
+        "overall": 93,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 90,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 64,
+            "si": null,
+            "lcp": 64,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 6,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "no-main-landmark",
+          "severity": "warning",
+          "message": "Page has no <main> landmark",
+          "detail": "",
+          "category": "a11y"
+        },
+        {
+          "code": "heading-skip",
+          "severity": "warning",
+          "message": "Heading levels skipped 1 time(s)",
+          "detail": "",
+          "category": "a11y"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 845,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/contact.html",
+      "final_url": "http://localhost:8765/contact.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "Contact \u2014 Northwind Coffee",
+      "meta_description": "Get in touch with the Northwind Coffee team.",
+      "ttfb_ms": 6.699999999254942,
+      "fcp_ms": 64,
+      "lcp_ms": 64,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 0,
+      "performance_score": 100,
+      "audit": {
+        "overall": 87,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 80,
+          "best_practices": 70
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 64,
+            "si": null,
+            "lcp": 64,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 3,
+          "warning": 5,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "form-input-unlabelled",
+          "severity": "critical",
+          "message": "1 form input(s) without an associated label",
+          "detail": "",
+          "category": "a11y"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "deprecated-html",
+          "severity": "warning",
+          "message": "Deprecated HTML tags used: center",
+          "detail": "",
+          "category": "bp"
+        },
+        {
+          "code": "no-viewport",
+          "severity": "critical",
+          "message": "No <meta name=\"viewport\"> \u2014 page won't adapt to mobile",
+          "detail": "",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 823,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/blog-en.html",
+      "final_url": "http://localhost:8765/blog-en.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "How to dial in a pour-over \u2014 Northwind Coffee",
+      "meta_description": "A short guide from the Northwind blog.",
+      "ttfb_ms": 3.599999999627471,
+      "fcp_ms": 24,
+      "lcp_ms": 24,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 0,
+      "performance_score": 100,
+      "audit": {
+        "overall": 95,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 100,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 24,
+            "si": null,
+            "lcp": 24,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 4,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 634,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/products.html",
+      "final_url": "http://localhost:8765/products.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "Products \u2014 Northwind Coffee",
+      "meta_description": "Beans and brewing gear from Northwind Coffee.",
+      "ttfb_ms": 1.599999999627471,
+      "fcp_ms": 32,
+      "lcp_ms": 32,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 0,
+      "performance_score": 100,
+      "audit": {
+        "overall": 95,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 100,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 32,
+            "si": null,
+            "lcp": 32,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 4,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 619,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/product-chemex.html",
+      "final_url": "http://localhost:8765/product-chemex.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "Brewing Gear \u2014 Northwind Coffee",
+      "meta_description": "Brewing equipment from Northwind Coffee.",
+      "ttfb_ms": 3.200000001117587,
+      "fcp_ms": 28,
+      "lcp_ms": 28,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 670,
+      "performance_score": 100,
+      "audit": {
+        "overall": 94,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 95,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 28,
+            "si": null,
+            "lcp": 28,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 5,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/vendor/polyfill.min.js; http://localhost:8765/style.css",
+          "category": "perf"
+        },
+        {
+          "code": "img-missing-alt",
+          "severity": "warning",
+          "message": "1 <img> without alt attribute",
+          "detail": "2 images total",
+          "category": "a11y"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 624,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/product-aeropress.html",
+      "final_url": "http://localhost:8765/product-aeropress.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "Brewing Gear \u2014 Northwind Coffee",
+      "meta_description": "Brewing equipment from Northwind Coffee.",
+      "ttfb_ms": 1.900000000372529,
+      "fcp_ms": 16,
+      "lcp_ms": 16,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 670,
+      "performance_score": 100,
+      "audit": {
+        "overall": 94,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 95,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 16,
+            "si": null,
+            "lcp": 16,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 5,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "img-missing-alt",
+          "severity": "warning",
+          "message": "1 <img> without alt attribute",
+          "detail": "2 images total",
+          "category": "a11y"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 593,
+      "preset": "mobile"
+    },
+    {
+      "url": "http://localhost:8765/blog-fr.html",
+      "final_url": "http://localhost:8765/blog-fr.html",
+      "status": 200,
+      "render_pattern": "SSR/SSG",
+      "frameworks": [],
+      "title": "R\u00e9ussir un caf\u00e9 filtre \u2014 Northwind Coffee",
+      "meta_description": "A short guide from the Northwind blog.",
+      "ttfb_ms": 1.300000000745058,
+      "fcp_ms": 20,
+      "lcp_ms": 20,
+      "inp_ms": null,
+      "cls": 0,
+      "tbt_ms": 0,
+      "js_bytes": 0,
+      "resource_bytes": 0,
+      "performance_score": 100,
+      "audit": {
+        "overall": 95,
+        "categories": {
+          "performance": 100,
+          "seo": 100,
+          "security": 83,
+          "accessibility": 100,
+          "best_practices": 95
+        },
+        "performance_detail": {
+          "score": 100,
+          "sub_scores": {
+            "fcp": 1.0,
+            "lcp": 1.0,
+            "tbt": 1.0,
+            "cls": 1.0
+          },
+          "raw": {
+            "fcp": 20,
+            "si": null,
+            "lcp": 20,
+            "tbt": 0,
+            "cls": 0
+          },
+          "preset": "mobile"
+        },
+        "finding_counts": {
+          "critical": 1,
+          "warning": 4,
+          "info": 2
+        }
+      },
+      "findings": [
+        {
+          "code": "blocked-critical",
+          "severity": "critical",
+          "message": "2 critical resource(s) failed to load",
+          "detail": "http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js",
+          "category": "perf"
+        },
+        {
+          "code": "render-blocking-script",
+          "severity": "warning",
+          "message": "1 render-blocking script(s) in <head>",
+          "detail": "/vendor/polyfill.min.js",
+          "category": "bp"
+        },
+        {
+          "code": "no-csp",
+          "severity": "warning",
+          "message": "No Content-Security-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-clickjack-protection",
+          "severity": "warning",
+          "message": "No X-Frame-Options and no CSP frame-ancestors directive",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-hsts",
+          "severity": "warning",
+          "message": "No Strict-Transport-Security header (HSTS)",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-referrer-policy",
+          "severity": "info",
+          "message": "No Referrer-Policy header",
+          "detail": "",
+          "category": "sec"
+        },
+        {
+          "code": "no-nosniff",
+          "severity": "info",
+          "message": "No X-Content-Type-Options: nosniff header",
+          "detail": "",
+          "category": "sec"
+        }
+      ],
+      "render_time_ms": 578,
+      "preset": "mobile"
+    }
+  ]
+}

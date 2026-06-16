@@ -1,0 +1,64 @@
+url,severity,category,code,message,detail
+http://localhost:8765/,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/about.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/about.html,warning,a11y,no-main-landmark,Page has no <main> landmark,
+http://localhost:8765/about.html,warning,a11y,heading-skip,Heading levels skipped 1 time(s),
+http://localhost:8765/about.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/about.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/about.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/about.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/about.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/about.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/contact.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/contact.html,critical,a11y,form-input-unlabelled,1 form input(s) without an associated label,
+http://localhost:8765/contact.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/contact.html,warning,bp,deprecated-html,Deprecated HTML tags used: center,
+http://localhost:8765/contact.html,critical,bp,no-viewport,"No <meta name=""viewport""> — page won't adapt to mobile",
+http://localhost:8765/contact.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/contact.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/contact.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/contact.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/contact.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/blog-en.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/blog-en.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/blog-en.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/blog-en.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/blog-en.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/blog-en.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/blog-en.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/products.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/products.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/products.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/products.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/products.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/products.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/products.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/product-chemex.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/vendor/polyfill.min.js; http://localhost:8765/style.css
+http://localhost:8765/product-chemex.html,warning,a11y,img-missing-alt,1 <img> without alt attribute,2 images total
+http://localhost:8765/product-chemex.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/product-chemex.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/product-chemex.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/product-chemex.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/product-chemex.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/product-chemex.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/product-aeropress.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/product-aeropress.html,warning,a11y,img-missing-alt,1 <img> without alt attribute,2 images total
+http://localhost:8765/product-aeropress.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/product-aeropress.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/product-aeropress.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/product-aeropress.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/product-aeropress.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/product-aeropress.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
+http://localhost:8765/blog-fr.html,critical,perf,blocked-critical,2 critical resource(s) failed to load,http://localhost:8765/style.css; http://localhost:8765/vendor/polyfill.min.js
+http://localhost:8765/blog-fr.html,warning,bp,render-blocking-script,1 render-blocking script(s) in <head>,/vendor/polyfill.min.js
+http://localhost:8765/blog-fr.html,warning,sec,no-csp,No Content-Security-Policy header,
+http://localhost:8765/blog-fr.html,warning,sec,no-clickjack-protection,No X-Frame-Options and no CSP frame-ancestors directive,
+http://localhost:8765/blog-fr.html,warning,sec,no-hsts,No Strict-Transport-Security header (HSTS),
+http://localhost:8765/blog-fr.html,info,sec,no-referrer-policy,No Referrer-Policy header,
+http://localhost:8765/blog-fr.html,info,sec,no-nosniff,No X-Content-Type-Options: nosniff header,
