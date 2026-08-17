@@ -31,6 +31,7 @@ Code, `CLAUDE.md` carries the short version of the same map.
 | `crawler.py` | CLI entry point — crawl (list/spider/sitemap) → `.xlsx`, plus the opt-in render + audit pass. |
 | `seo_crawler/` | The audit engine, importable as a library (`jsseo.py` raw-vs-rendered diff, `a11y.py`, `bp.py` best-practices + security, `psi.py`/`render.py`/`scoring.py` CWV, `orchestrator.py` library API, `report.py` writers, `api.py` optional FastAPI service). |
 | `examples/link-extraction/` | Standalone example of the generic CSS-selector extractor, applied to auditing nav + footer links. |
+| `examples/schema-audit/` | Standalone schema-markup-only audit (JSON-LD / Microdata / RDFa, required-property checks). |
 | `docs/` | `playbooks.md` (intent → command), `audit.md` (render-pass checks + scoring), `checklist-coverage.md`, `google-apis.md`. |
 | `docs/sample-reports/` | Generated sample output (quick crawl + full audit) so you can see finished reports before running anything. |
 | `README.md` · `GETTING-STARTED.md` · `CLAUDE.md` | Full CLI reference · non-coder setup walkthrough · Claude Code playbook. |

@@ -16,6 +16,7 @@ and summarise the findings** — don't just hand back a file path.
 | `crawler.py` | CLI entry point. Crawl (list/spider/sitemap) → structured one-row-per-URL `.xlsx`, plus opt-in render + audit reports. |
 | `seo_crawler/` | The audit engine (importable library). `jsseo.py` raw-vs-rendered diff, `a11y.py`, `bp.py` (best-practices + security), `psi.py`/`render.py`/`scoring.py` CWV, `orchestrator.py` library API, `report.py` report writers, `api.py` FastAPI service. |
 | `examples/link-extraction/` | Standalone example of the generic CSS-selector extractor, applied to auditing nav + footer links. See its `README.md`. |
+| `examples/schema-audit/` | Standalone schema-markup-only audit: reads JSON-LD, Microdata and RDFa, checks Google's required properties, flags markup that earns no rich result. See its `README.md`. |
 | `docs/audit.md` | **Canonical** audit-pipeline reference (all `--render` checks, scoring, exit codes). |
 | `README.md` | **Canonical** CLI reference (modes, auth, flags, output columns). |
 | `docs/sample-reports/` | Generated sample output (quick crawl + full audit) from a synthetic demo site — show users what finished reports look like. |
