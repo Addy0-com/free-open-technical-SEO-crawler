@@ -61,7 +61,7 @@ COLUMNS = [
     # On-page
     "Title 1", "Title 1 Length", "Title 1 Pixel Width",
     "Meta Description 1", "Meta Description 1 Length", "Meta Description 1 Pixel Width",
-    "H1-1", "H1-2", "H2-1", "H2 Count",
+    "H1-1", "H1-2", "H1 Count", "H2-1", "H2 Count",
     "Hreflang Tags", "Body Content Hash",
     # Product-specific
     "Product JSON-LD Present", "Schema Name", "Schema Price",
@@ -307,8 +307,21 @@ def normalise_frontier_url(u: str) -> str:
     - lowercase scheme + host
     - strip default ports (:80 / :443)
     - strip fragment
-    - strip trailing slash except on root
+    - preserve the path exactly as authored (see below)
     - sort query params alphabetically
+
+    Trailing slashes are preserved. They are load-bearing: WordPress (and any
+    server with a trailing-slash canonical policy) 301s /page -> /page/, so
+    stripping the slash here made the crawler request a URL the site never
+    links to. Every page then came back as a 1-hop redirect, which marked it
+    Non-Indexable/"Redirected" and made it fail the render eligibility check
+    in orchestrator._is_eligible (Final URL != Address) — so only the root
+    path, exempt from stripping, was ever rendered.
+
+    /page and /page/ therefore dedup as distinct frontier entries. That costs
+    at most one extra request when a site links to both forms: the redirect
+    resolves them to the same final URL and rows are keyed on that, so they
+    still collapse into a single row.
     """
     if not u:
         return ""
@@ -323,8 +336,6 @@ def normalise_frontier_url(u: str) -> str:
     else:
         netloc = host
     path = p.path or "/"
-    if len(path) > 1 and path.endswith("/"):
-        path = path.rstrip("/")
     if p.query:
         params = parse_qsl(p.query, keep_blank_values=True)
         params.sort(key=lambda kv: (kv[0], kv[1]))
@@ -754,6 +765,7 @@ def empty_row(url: str) -> dict:
     row = {c: "" for c in COLUMNS}
     row["Address"] = url
     row["Redirect Hop Count"] = 0
+    row["H1 Count"] = 0
     row["H2 Count"] = 0
     row["Product JSON-LD Present"] = False
     row["Canonical Self-Match"] = False
@@ -807,6 +819,10 @@ def _build_row(url: str, final_resp: httpx.Response, hop_count: int,
     row["Meta Description 1 Pixel Width"] = pixel_width(f["meta_desc"], 13, bold=False)
     row["H1-1"] = f["h1s"][0] if len(f["h1s"]) > 0 else ""
     row["H1-2"] = f["h1s"][1] if len(f["h1s"]) > 1 else ""
+    # H1-1/H1-2 only surface the first two, so a page with 3+ H1s was
+    # indistinguishable from one with 2. Both CLAUDE.md and docs/playbooks.md
+    # already tell you to read this column.
+    row["H1 Count"] = len(f["h1s"])
     row["H2-1"] = f["h2s"][0] if len(f["h2s"]) > 0 else ""
     row["H2 Count"] = len(f["h2s"])
     row["Hreflang Tags"] = f["hreflang"]
@@ -907,6 +923,12 @@ async def async_fetch_one(client: httpx.AsyncClient, url: str,
     final_resp: Optional[httpx.Response] = None
     redirect_loop = False
 
+    # Everything from the fetch through parsing is guarded. A URL is marked
+    # `enqueued` before it gets here, so anything that escapes this function is
+    # never retried and — unless it comes back as an error row — leaves no
+    # trace at all in the output. Silent under-reporting is worse than a row
+    # saying the fetch failed, so decode/parse errors are caught too, not just
+    # httpx.HTTPError.
     try:
         while True:
             r = await client.get(current, headers=headers)
@@ -921,26 +943,26 @@ async def async_fetch_one(client: httpx.AsyncClient, url: str,
                 continue
             final_resp = r
             break
-    except httpx.HTTPError as e:
+
+        elapsed_ms = int((time.monotonic() - start) * 1000)
+        assert final_resp is not None
+        soup = _maybe_soup(final_resp)
+        row = _build_row(url, final_resp, hop_count, redirect_loop, elapsed_ms, soup)
+        internal_links: list[Link] = []
+        external_links: list[Link] = []
+        if soup:
+            all_links = extract_links(soup, str(final_resp.url), allowed_registrable)
+            for l in all_links:
+                (internal_links if l.is_internal else external_links).append(l)
+        return FetchResult(
+            row=row, internal_links=internal_links, external_links=external_links,
+            chain=chain, final_status=final_resp.status_code,
+        )
+    except Exception as e:
         elapsed_ms = int((time.monotonic() - start) * 1000)
         row = _error_row(url, current, hop_count, elapsed_ms, e)
         return FetchResult(row=row, internal_links=[], external_links=[],
                            chain=chain, final_status=0)
-
-    elapsed_ms = int((time.monotonic() - start) * 1000)
-    assert final_resp is not None
-    soup = _maybe_soup(final_resp)
-    row = _build_row(url, final_resp, hop_count, redirect_loop, elapsed_ms, soup)
-    internal_links: list[Link] = []
-    external_links: list[Link] = []
-    if soup:
-        all_links = extract_links(soup, str(final_resp.url), allowed_registrable)
-        for l in all_links:
-            (internal_links if l.is_internal else external_links).append(l)
-    return FetchResult(
-        row=row, internal_links=internal_links, external_links=external_links,
-        chain=chain, final_status=final_resp.status_code,
-    )
 
 
 # ---------- external HEAD check ----------
@@ -1244,10 +1266,34 @@ def annotate_graph(rows: dict[str, dict], internal_edges: list[dict],
             row["Isolation Reason"] = "orphan"
 
 
+class RatePacer:
+    """Paces requests across the whole spider worker pool.
+
+    Workers claim a slot under the lock, then sleep outside it, so the crawl
+    settles at `rate` req/s in aggregate regardless of --concurrency.
+    """
+
+    def __init__(self, rate: float) -> None:
+        self._delay = 1.0 / rate if rate > 0 else 0.0
+        self._lock = asyncio.Lock()
+        self._next_at = 0.0
+
+    async def wait(self) -> None:
+        if self._delay <= 0:
+            return
+        loop = asyncio.get_running_loop()
+        async with self._lock:
+            now = loop.time()
+            slot = max(now, self._next_at)
+            self._next_at = slot + self._delay
+        if slot > now:
+            await asyncio.sleep(slot - now)
+
+
 async def spider_crawl(
     *, seeds: list[str], auth: AuthStrategy, headers: dict[str, str],
     timeout: float, max_hops: int, max_depth: int, max_pages: int,
-    concurrency: int, exclude_patterns: list[str], check_external: bool,
+    concurrency: int, rate: float, exclude_patterns: list[str], check_external: bool,
     external_concurrency: int, external_timeout: float,
     rows_jsonl: Path, edges_jsonl: Path, external_jsonl: Path,
     redirects_jsonl: Path, log: logging.Logger,
@@ -1329,6 +1375,7 @@ async def spider_crawl(
         timeout=timeout, follow_redirects=False, http2=False,
     ) as client:
         sem = asyncio.Semaphore(concurrency)
+        pacer = RatePacer(rate)
 
         async def process(url: str, depth: int) -> None:
             nonlocal fetched_this_run
@@ -1361,6 +1408,7 @@ async def spider_crawl(
                         await frontier.put((t, depth + 1))
                 return
 
+            await pacer.wait()
             async with sem:
                 fr = await async_fetch_one(
                     client, url, headers, allowed_registrable,
@@ -1409,6 +1457,20 @@ async def spider_crawl(
                 row["URL Source"] = "redirect"
                 if final_norm not in enqueued:
                     enqueued.add(final_norm)
+                # This row IS the destination — its title, canonical and robots
+                # all come from a 200 response at final_norm. The hops belong to
+                # the URL that was requested, and that is already recorded in the
+                # redirects sheet. Re-derive indexability with hop_count=0 so a
+                # destination only ever linked via its redirecting form isn't
+                # misreported as Non-Indexable/"Redirected".
+                row["Redirect Hop Count"] = 0
+                row["Indexability"], row["Indexability Status"] = compute_indexability(
+                    row.get("Status Code", 0), 0,
+                    row.get("Canonical Link Element 1", "") or "",
+                    row.get("Final URL", final_norm) or final_norm,
+                    row.get("Meta Robots 1", "") or "",
+                    row.get("X-Robots-Tag 1", "") or "",
+                )
             row["Crawl Depth"] = disc.get("depth", depth)
             row["First Parent URL"] = disc.get("parent", "")
             row["No. Query String Keys"] = query_key_count(final_norm)
@@ -1470,6 +1532,25 @@ async def spider_crawl(
 
         worker_exception: list[BaseException] = []
 
+        async def record_failure(url: str, depth: int, exc: Exception) -> None:
+            """Persist an error row for a URL whose processing raised.
+
+            Backstop for anything async_fetch_one doesn't already convert into
+            an error row. The URL is in `enqueued` by this point so it will
+            never be retried; without a row it would vanish from the crawl with
+            nothing in any output indicating a page was lost.
+            """
+            if url in rows:
+                return
+            disc = discovery.get(url, {})
+            row = _error_row(url, url, 0, 0, exc)
+            row["Crawl Depth"] = disc.get("depth", depth)
+            row["URL Source"] = disc.get("source", "main-content")
+            row["First Parent URL"] = disc.get("parent", "")
+            rows[url] = row
+            async with file_lock:
+                append_checkpoint(rows_jsonl, row)
+
         async def worker() -> None:
             while True:
                 url, depth = await frontier.get()
@@ -1478,8 +1559,12 @@ async def spider_crawl(
                 except AuthExpired as e:
                     if not worker_exception:
                         worker_exception.append(e)
-                except Exception:
+                except Exception as e:
                     log.exception("worker error on %s", url)
+                    try:
+                        await record_failure(url, depth, e)
+                    except Exception:
+                        log.exception("could not record failure row for %s", url)
                 finally:
                     frontier.task_done()
 
@@ -1633,9 +1718,9 @@ def run_spider_mode(args: argparse.Namespace, auth: AuthStrategy,
     exclude = args.exclude if args.exclude else default_exclude_patterns(auth.name)
 
     log.info("Spider: seeds=%d max_depth=%d max_pages=%d concurrency=%d "
-             "check_external=%s",
+             "rate=%.2f/s check_external=%s",
              len(seeds), args.max_depth, args.max_pages, args.concurrency,
-             args.check_external)
+             args.rate, args.check_external)
     log.info("Exclude patterns: %s", exclude)
 
     try:
@@ -1643,6 +1728,7 @@ def run_spider_mode(args: argparse.Namespace, auth: AuthStrategy,
             seeds=seeds, auth=auth, headers=headers, timeout=args.timeout,
             max_hops=args.max_hops, max_depth=args.max_depth,
             max_pages=args.max_pages, concurrency=args.concurrency,
+            rate=args.rate,
             exclude_patterns=exclude, check_external=args.check_external,
             external_concurrency=args.external_concurrency,
             external_timeout=args.external_timeout,
@@ -1735,7 +1821,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--user-agent", default=None,
                         help="User-Agent header. Overrides CRAWLER_USER_AGENT env.")
     parser.add_argument("--rate", type=float, default=1.0,
-                        help="Requests per second (list/sitemap mode, default 1.0)")
+                        help="Requests per second, all modes (default 1.0). "
+                             "In spider mode this caps the whole worker pool, "
+                             "so it applies on top of --concurrency.")
     parser.add_argument("--checkpoint", type=Path, default=None,
                         help="Rows JSONL checkpoint (default: <output>.jsonl)")
     parser.add_argument("--edges-checkpoint", type=Path, default=None,

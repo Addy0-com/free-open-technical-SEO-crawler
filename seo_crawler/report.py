@@ -60,13 +60,20 @@ class SiteAudit:
     config_note: str = ""
 
     def overall_scores(self) -> dict[str, int]:
-        """Median category scores across pages."""
+        """Median category scores across pages.
+
+        A category with no measurable values on any page is omitted rather than
+        reported as 0. Only performance can hit this — the finding-based
+        categories always score. Callers must treat a missing key as "not
+        measured", never as a zero.
+        """
         cats = ["performance", "seo", "security", "accessibility", "best_practices"]
         out: dict[str, int] = {}
         for c in cats:
             vals = [p.audit.categories[c] for p in self.pages
                     if p.audit and c in p.audit.categories]
-            out[c] = int(round(sorted(vals)[len(vals) // 2])) if vals else 0
+            if vals:
+                out[c] = int(round(sorted(vals)[len(vals) // 2]))
         return out
 
     def overall_score(self) -> int:
@@ -540,7 +547,10 @@ def _render_markdown(audit: "SiteAudit") -> str:
     lines.append(f"| **Overall** | {_md_band(overall)} |")
     for k in ("performance", "seo", "security", "accessibility", "best_practices"):
         label = k.replace("_", " ").title()
-        lines.append(f"| {label} | {_md_band(cats.get(k, 0))} |")
+        if k not in cats:
+            lines.append(f"| {label} | not measured |")
+        else:
+            lines.append(f"| {label} | {_md_band(cats[k])} |")
     lines.append("")
 
     # Finding totals

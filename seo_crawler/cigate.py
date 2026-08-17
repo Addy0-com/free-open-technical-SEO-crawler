@@ -64,8 +64,16 @@ def evaluate(audit: SiteAudit, t: GateThresholds) -> GateResult:
         ("accessibility", t.min_accessibility),
         ("best_practices", t.min_best_practices),
     ):
-        if floor and cats.get(k, 0) < floor:
-            reasons.append(f"{k} score {cats.get(k, 0)} < {floor}")
+        if not floor:
+            continue
+        score = cats.get(k)
+        if score is None:
+            # Performance is omitted entirely when no page yielded lab metrics.
+            # Still fail the gate — an unmeasurable run is not a passing run —
+            # but say so rather than reporting a 0 that was never measured.
+            reasons.append(f"{k} score not measured (threshold {floor})")
+        elif score < floor:
+            reasons.append(f"{k} score {score} < {floor}")
 
     # Finding counts.
     totals = audit.finding_totals()

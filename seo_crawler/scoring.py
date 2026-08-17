@@ -102,7 +102,7 @@ def log_normal_score(value: float, p10: float, median: float) -> float:
 
 @dataclass
 class PerformanceScore:
-    score: int                    # 0..100
+    score: Optional[int]          # 0..100, or None when nothing was measurable
     sub_scores: dict[str, float]  # per-metric 0..1
     raw: dict[str, Optional[float]]  # per-metric raw value (ms / unitless)
     preset: str                   # "mobile" | "desktop"
@@ -137,7 +137,11 @@ def compute_performance(
         effective_weights[m] = PERF_WEIGHTS[m]
 
     if not effective_weights:
-        return PerformanceScore(score=0, sub_scores={}, raw=raws, preset=preset)
+        # Nothing was measurable — typically a render timeout. Score None, not
+        # 0: a 0 is indistinguishable from a genuinely catastrophic page and
+        # would be reported as fact. None propagates as "not measured" and is
+        # excluded from the site medians.
+        return PerformanceScore(score=None, sub_scores={}, raw=raws, preset=preset)
 
     # Re-normalise weights across the metrics we actually have.
     wsum = sum(effective_weights.values())
@@ -197,15 +201,21 @@ def compute_audit(
     categories are scored from findings — a simple rubric; we'll refine per
     check weight as we collect more checks.
     """
-    perf_score = performance.score if performance else 0
+    perf_score = performance.score if performance else None
     categories = {
-        "performance": perf_score,
         "seo": score_from_findings(findings, "seo"),
         "security": score_from_findings(findings, "sec"),
         "accessibility": score_from_findings(findings, "a11y"),
         "best_practices": score_from_findings(findings, "bp"),
     }
-    overall = sum(categories[c] * CATEGORY_WEIGHTS[c] for c in CATEGORY_WEIGHTS)
+    # An unmeasurable page contributes no performance category at all rather
+    # than a 0 — the remaining weights are renormalised over what we do have,
+    # the same way compute_performance handles a missing Speed Index.
+    if perf_score is not None:
+        categories["performance"] = perf_score
+    weights = {c: w for c, w in CATEGORY_WEIGHTS.items() if c in categories}
+    wsum = sum(weights.values())
+    overall = sum(categories[c] * (weights[c] / wsum) for c in weights)
     counts = {"critical": 0, "warning": 0, "info": 0}
     for f in findings:
         if f.severity in counts:

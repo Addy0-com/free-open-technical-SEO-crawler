@@ -184,10 +184,17 @@ class MetricsModel(BaseModel):
 
 
 class CategoryScores(BaseModel):
-    """Per-category audit scores, 0-100."""
+    """Per-category audit scores, 0-100.
+
+    `performance` is the one nullable category: a page that could not be
+    rendered (typically a timeout) yields no lab metrics, so scoring omits the
+    category entirely rather than inventing a 0 — a 0 is indistinguishable from
+    a genuinely catastrophic page and would be reported as fact. None means
+    "not measured" and is excluded from site medians.
+    """
     model_config = ConfigDict(frozen=True)
 
-    performance: int = Field(..., ge=0, le=100)
+    performance: Optional[int] = Field(None, ge=0, le=100)
     seo: int = Field(..., ge=0, le=100)
     security: int = Field(..., ge=0, le=100)
     accessibility: int = Field(..., ge=0, le=100)
@@ -422,7 +429,10 @@ def page_from_dataclass(p) -> PageAuditModel:
     if p.audit is not None:
         cats = p.audit.categories
         categories = CategoryScores(
-            performance=cats.get("performance", 0),
+            # Absent, not 0, when the page could not be rendered — keeps this
+            # consistent with the sibling `performance_score` field, which is
+            # already None in that case.
+            performance=cats.get("performance"),
             seo=cats.get("seo", 0),
             security=cats.get("security", 0),
             accessibility=cats.get("accessibility", 0),
@@ -457,7 +467,8 @@ def site_audit_from_dataclass(
     """Convert a `report.SiteAudit` into the wire model."""
     cats_raw = audit.overall_scores()
     cats = CategoryScores(
-        performance=cats_raw.get("performance", 0),
+        # None when no page in the run yielded lab metrics at all.
+        performance=cats_raw.get("performance"),
         seo=cats_raw.get("seo", 0),
         security=cats_raw.get("security", 0),
         accessibility=cats_raw.get("accessibility", 0),
