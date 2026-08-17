@@ -67,7 +67,8 @@ COLUMNS = [
     "Product JSON-LD Present", "Schema Name", "Schema Price",
     "Schema SKU", "Schema Availability", "og:title", "og:image",
     # Structured data (all JSON-LD @types)
-    "Structured Data Types", "Has BreadcrumbList", "Has LocalBusiness",
+    "Structured Data Types", "Structured Data Formats",
+    "Has BreadcrumbList", "Has LocalBusiness",
     # Tags & verification (on-page signals only)
     "GA4 Present", "GTM Present", "GSC Verification", "Bing Verification",
     # Performance hints (head)
@@ -489,28 +490,57 @@ def _first(val):
     return val
 
 
-def find_product_jsonld(soup: BeautifulSoup) -> Optional[dict]:
+def jsonld_nodes(soup: BeautifulSoup) -> list[dict]:
+    """Every JSON-LD entity node on the page, in document order.
+
+    Emitters disagree on shape and all of these are valid:
+
+        {...}                          single entity
+        [{...}, {...}]                 list of entities          (SASWP, Shopify)
+        {"@graph": [{...}]}            graph in a dict           (Rank Math, Yoast)
+        [{"@graph": [{...}]}, {...}]   graph inside a list       (SASWP)
+
+    So lists and @graph are both expanded wherever they occur, at any depth.
+    An earlier version only expanded @graph when the top-level JSON was a dict,
+    which silently dropped every node in the fourth shape above.
+
+    Recursion deliberately follows @graph only, not arbitrary property values —
+    otherwise nested `logo`/`contactPoint` objects would surface as ImageObject
+    and ContactPoint "entities" the page does not really declare.
+    """
+    nodes: list[dict] = []
+
+    def walk(node) -> None:
+        if isinstance(node, list):
+            for n in node:
+                walk(n)
+        elif isinstance(node, dict):
+            nodes.append(node)
+            if "@graph" in node:
+                walk(node["@graph"])
+
     for s in soup.find_all("script", type="application/ld+json"):
         raw = (s.string or s.get_text() or "").strip()
         if not raw:
             continue
         try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
+            walk(json.loads(raw))
+        except (json.JSONDecodeError, ValueError):
             continue
-        candidates: list = []
-        if isinstance(data, list):
-            candidates.extend(data)
-        elif isinstance(data, dict):
-            candidates.append(data)
-            if isinstance(data.get("@graph"), list):
-                candidates.extend(data["@graph"])
-        for c in candidates:
-            if isinstance(c, dict):
-                tv = c.get("@type", "")
-                types = tv if isinstance(tv, list) else [tv]
-                if any(str(t).lower() == "product" for t in types):
-                    return c
+    return nodes
+
+
+def node_types(node: dict) -> list[str]:
+    """@type of a single node, normalised to a list (it may be a string)."""
+    tv = node.get("@type", "")
+    return [str(t).strip() for t in (tv if isinstance(tv, list) else [tv])
+            if str(t).strip()]
+
+
+def find_product_jsonld(soup: BeautifulSoup) -> Optional[dict]:
+    for node in jsonld_nodes(soup):
+        if any(t.lower() == "product" for t in node_types(node)):
+            return node
     return None
 
 
@@ -539,34 +569,69 @@ def extract_schema_fields(product: Optional[dict]) -> dict:
 # ---------- structured data (all JSON-LD types) ----------
 
 def collect_jsonld_types(soup: BeautifulSoup) -> list[str]:
-    """Every distinct JSON-LD @type on the page (incl. @graph nodes), in
-    first-seen order. Generalises find_product_jsonld for checklist coverage
-    (BreadcrumbList, LocalBusiness, Organization, Article, FAQPage, …)."""
+    """Every distinct JSON-LD @type on the page, in first-seen order."""
     seen: list[str] = []
-    for s in soup.find_all("script", type="application/ld+json"):
-        raw = (s.string or s.get_text() or "").strip()
-        if not raw:
-            continue
-        try:
-            data = json.loads(raw)
-        except (json.JSONDecodeError, ValueError):
-            continue
-        nodes: list = []
-        if isinstance(data, list):
-            nodes.extend(data)
-        elif isinstance(data, dict):
-            nodes.append(data)
-            if isinstance(data.get("@graph"), list):
-                nodes.extend(data["@graph"])
-        for n in nodes:
-            if not isinstance(n, dict):
-                continue
-            tv = n.get("@type", "")
-            for t in (tv if isinstance(tv, list) else [tv]):
-                t = str(t).strip()
-                if t and t not in seen:
-                    seen.append(t)
+    for node in jsonld_nodes(soup):
+        for t in node_types(node):
+            if t not in seen:
+                seen.append(t)
     return seen
+
+
+def _schema_name(raw: str) -> str:
+    """'https://schema.org/Product' / 'schema:Product' -> 'Product'."""
+    raw = raw.strip().rstrip("/")
+    for sep in ("/", "#", ":"):
+        if sep in raw:
+            raw = raw.rsplit(sep, 1)[-1]
+    return raw.strip()
+
+
+def collect_microdata_types(soup: BeautifulSoup) -> list[str]:
+    """Distinct Microdata itemtype names (itemscope/itemtype attributes).
+
+    Still emitted by plenty of stacks — older WooCommerce and many Shopify
+    themes mark products up this way rather than in JSON-LD — so a JSON-LD-only
+    audit reports 'no structured data' on sites that have plenty.
+    """
+    seen: list[str] = []
+    for el in soup.select("[itemtype]"):
+        for raw in (el.get("itemtype") or "").split():
+            name = _schema_name(raw)
+            if name and name not in seen:
+                seen.append(name)
+    return seen
+
+
+def collect_rdfa_types(soup: BeautifulSoup) -> list[str]:
+    """Distinct RDFa type names (typeof attributes)."""
+    seen: list[str] = []
+    for el in soup.select("[typeof]"):
+        for raw in (el.get("typeof") or "").split():
+            name = _schema_name(raw)
+            if name and name not in seen:
+                seen.append(name)
+    return seen
+
+
+def collect_structured_data(soup: BeautifulSoup) -> tuple[list[str], list[str]]:
+    """(all distinct type names across syntaxes, syntaxes present).
+
+    Returns the union so downstream checks — BreadcrumbList, LocalBusiness,
+    Product — hit regardless of which syntax the site chose, plus the list of
+    syntaxes so the report can say where the markup actually lives.
+    """
+    jsonld = collect_jsonld_types(soup)
+    micro = collect_microdata_types(soup)
+    rdfa = collect_rdfa_types(soup)
+    types: list[str] = []
+    for t in jsonld + micro + rdfa:
+        if t not in types:
+            types.append(t)
+    formats = [name for name, found in
+               (("JSON-LD", jsonld), ("Microdata", micro), ("RDFa", rdfa))
+               if found]
+    return types, formats
 
 
 def _has_schema_type(types: list[str], needle: str) -> bool:
@@ -705,7 +770,8 @@ def _parse_soup_fields(soup: Optional[BeautifulSoup]) -> dict:
             "og_title": "", "og_image": "", "h1s": [], "h2s": [],
             "hreflang": "", "body_hash": "",
             "product_fields": {"present": False, "name": "", "price": "", "sku": "", "availability": ""},
-            "schema_types": [], "has_breadcrumb": False, "has_localbusiness": False,
+            "schema_types": [], "schema_formats": [],
+            "has_breadcrumb": False, "has_localbusiness": False,
             "ga4": False, "gtm": False, "gsc": False, "bing": False,
             "preconnect": False, "font_preload": False, "polyfill": False,
             "is_paginated": False, "missing_viewport": True,
@@ -726,7 +792,7 @@ def _parse_soup_fields(soup: Optional[BeautifulSoup]) -> dict:
     hreflang = parse_hreflang(soup)
     body_hash = extract_body_hash(soup)
     product_fields = extract_schema_fields(find_product_jsonld(soup))
-    schema_types = collect_jsonld_types(soup)
+    schema_types, schema_formats = collect_structured_data(soup)
     trackers = detect_trackers(soup)
     head_hints = detect_head_hints(soup)
     return {
@@ -735,6 +801,7 @@ def _parse_soup_fields(soup: Optional[BeautifulSoup]) -> dict:
         "h1s": h1s, "h2s": h2s, "hreflang": hreflang, "body_hash": body_hash,
         "product_fields": product_fields,
         "schema_types": schema_types,
+        "schema_formats": schema_formats,
         "has_breadcrumb": _has_schema_type(schema_types, "BreadcrumbList"),
         "has_localbusiness": _has_schema_type(schema_types, "LocalBusiness"),
         "ga4": trackers["ga4"], "gtm": trackers["gtm"],
@@ -836,6 +903,7 @@ def _build_row(url: str, final_resp: httpx.Response, hop_count: int,
     row["og:title"] = f["og_title"]
     row["og:image"] = f["og_image"]
     row["Structured Data Types"] = ", ".join(f["schema_types"])
+    row["Structured Data Formats"] = ", ".join(f["schema_formats"])
     row["Has BreadcrumbList"] = "Y" if f["has_breadcrumb"] else "N"
     row["Has LocalBusiness"] = "Y" if f["has_localbusiness"] else "N"
     row["GA4 Present"] = "Y" if f["ga4"] else "N"
