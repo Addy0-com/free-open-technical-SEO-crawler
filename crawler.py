@@ -104,6 +104,11 @@ REDIRECT_COLUMNS = [
     "From URL", "Redirect Chain", "Hop Count", "Final URL", "Final Status Code",
 ]
 
+HOST_CANON_COLUMNS = [
+    "Requested URL", "Variant", "First Status Code", "Redirect Hops",
+    "Location Header (verbatim)", "Final URL", "Final Status Code", "Verdict",
+]
+
 # Regex patterns tested against `path[?query]`. If any --exclude flag is passed
 # on the CLI, the relevant default list is replaced entirely.
 GENERIC_EXCLUDE_PATTERNS = [
@@ -1033,6 +1038,121 @@ async def async_fetch_one(client: httpx.AsyncClient, url: str,
                            chain=chain, final_status=0)
 
 
+# ---------- host canonicalisation ----------
+
+# One host should serve the site; every other scheme/host variant should 301 to
+# it in a single hop. Two variants both answering 200 is duplicated content with
+# no signal about which to rank, and it is invisible to a normal crawl because
+# the crawler only ever requests the canonical form.
+
+def _host_variants(canonical_host: str, path: str) -> list[tuple[str, str]]:
+    """(url, variant label) for the four scheme x www combinations."""
+    bare = canonical_host[4:] if canonical_host.startswith("www.") else canonical_host
+    return [
+        (f"http://{bare}{path}", "http, non-www"),
+        (f"http://www.{bare}{path}", "http, www"),
+        (f"https://{bare}{path}", "https, non-www"),
+        (f"https://www.{bare}{path}", "https, www"),
+    ]
+
+
+def _host_canon_verdict(*, requested: str, expected: str, first_status: int,
+                        hops: int, locations: list[str], final_url: str,
+                        final_status: int) -> str:
+    if first_status == 0:
+        return "request failed"
+    problems: list[str] = []
+    is_canonical = normalise_url(requested) == normalise_url(expected)
+
+    if final_status >= 400:
+        problems.append(f"final URL returns {final_status}")
+    if not is_canonical and hops == 0 and 200 <= first_status < 300:
+        # The case the client template calls out: both variants answer 200.
+        problems.append("returns 200 without redirecting "
+                        "(duplicate content across host variants)")
+    if first_status in (302, 303, 307):
+        problems.append(f"temporary {first_status} (should be 301)")
+    if any(":443" in loc or ":80/" in loc for loc in locations):
+        problems.append("explicit :443 port in Location header")
+    if hops > 1:
+        problems.append(f"{hops}-hop chain (should be 1)")
+    if (final_status < 400 and final_url
+            and normalise_url(final_url) != normalise_url(expected)):
+        problems.append(f"resolves to {final_url}, not the canonical host")
+    return "; ".join(problems) if problems else "OK"
+
+
+async def check_host_canonicalisation(
+    seed: str, sample_paths: list[str], headers: dict[str, str], *,
+    timeout: float = 15.0, max_hops: int = 5,
+    log: Optional[logging.Logger] = None,
+) -> list[dict]:
+    """Probe every scheme/host variant of a few paths and judge the result.
+
+    Deliberately does not use follow_redirects: the Location header is recorded
+    verbatim so a malformed one (an explicit :443, a downgrade to http) is
+    visible rather than silently resolved by the client.
+    """
+    p = urlparse(seed)
+    canonical_host = p.hostname or ""
+    if not canonical_host:
+        return []
+    scheme = p.scheme or "https"
+    out: list[dict] = []
+
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        for path in sample_paths:
+            expected = f"{scheme}://{canonical_host}{path}"
+            for url, variant in _host_variants(canonical_host, path):
+                current, hops, locations = url, 0, []
+                first_status = 0
+                final_status = 0
+                try:
+                    while True:
+                        r = await client.get(current, headers=headers)
+                        if hops == 0:
+                            first_status = r.status_code
+                        loc = r.headers.get("location")
+                        if r.status_code in (301, 302, 303, 307, 308) and loc:
+                            hops += 1
+                            if hops > max_hops:
+                                final_status = r.status_code
+                                break
+                            locations.append(loc)
+                            current = str(httpx.URL(current).join(loc))
+                            continue
+                        final_status = r.status_code
+                        break
+                except httpx.HTTPError as e:
+                    if log:
+                        log.debug("host-canon %s: %s", url, e)
+                    out.append({
+                        "requested": url, "variant": variant, "first_status": 0,
+                        "hops": 0, "locations": f"(error: {type(e).__name__})",
+                        "final_url": "", "final_status": 0,
+                        "verdict": "request failed",
+                    })
+                    continue
+
+                out.append({
+                    "requested": url, "variant": variant,
+                    "first_status": first_status, "hops": hops,
+                    "locations": " > ".join(locations) if locations else "(none)",
+                    "final_url": current, "final_status": final_status,
+                    "verdict": _host_canon_verdict(
+                        requested=url, expected=expected,
+                        first_status=first_status, hops=hops,
+                        locations=locations, final_url=current,
+                        final_status=final_status),
+                })
+
+    if log:
+        bad = sum(1 for r in out if r["verdict"] != "OK")
+        log.info("Host canonicalisation: %d variant(s) checked, %d with issues",
+                 len(out), bad)
+    return out
+
+
 # ---------- external HEAD check ----------
 
 async def head_check_externals(
@@ -1068,7 +1188,8 @@ async def head_check_externals(
 def write_workbook(rows: list[dict], output: Path, *,
                    internal_edges: Optional[list[dict]] = None,
                    external_edges: Optional[list[dict]] = None,
-                   redirects: Optional[list[dict]] = None) -> None:
+                   redirects: Optional[list[dict]] = None,
+                   host_canonicalisation: Optional[list[dict]] = None) -> None:
     wb = Workbook()
     ws = wb.active
     ws.title = "internal_all"
@@ -1112,6 +1233,21 @@ def write_workbook(rows: list[dict], output: Path, *,
                 r.get("hop_count", 0),
                 r.get("final_url", ""),
                 r.get("final_status", ""),
+            ])
+
+    if host_canonicalisation:
+        ws5 = wb.create_sheet("host_canonicalisation")
+        ws5.append(HOST_CANON_COLUMNS)
+        for r in host_canonicalisation:
+            ws5.append([
+                r.get("requested", ""),
+                r.get("variant", ""),
+                r.get("first_status", ""),
+                r.get("hops", 0),
+                r.get("locations", ""),
+                r.get("final_url", ""),
+                r.get("final_status", ""),
+                r.get("verdict", ""),
             ])
 
     wb.save(output)
@@ -1821,9 +1957,36 @@ def run_spider_mode(args: argparse.Namespace, auth: AuthStrategy,
         return 0
 
     annotate_duplicates(rows_list)
+
+    host_canon: list[dict] = []
+    if not args.no_host_check:
+        # Root plus the two shallowest indexable HTML pages — enough to prove the
+        # rule is applied site-wide rather than only on the homepage, which is a
+        # common way for this to be half-configured.
+        seed_path = urlparse(seeds[0]).path or "/"
+        candidates = sorted(
+            (r for r in rows_list
+             if r.get("Indexability") == "Indexable"
+             and "html" in str(r.get("Content Type", "")).lower()
+             and (urlparse(r["Address"]).path or "/") != seed_path),
+            key=lambda r: (r.get("Crawl Depth", 99), r["Address"]),
+        )
+        sample_paths = [seed_path] + [
+            urlparse(r["Address"]).path or "/" for r in candidates[:2]
+        ]
+        log.info("Checking host canonicalisation on %d path(s): %s",
+                 len(sample_paths), ", ".join(sample_paths))
+        try:
+            host_canon = asyncio.run(check_host_canonicalisation(
+                seeds[0], sample_paths, headers,
+                timeout=args.timeout, max_hops=args.max_hops, log=log,
+            ))
+        except Exception:
+            log.exception("host canonicalisation check failed (crawl unaffected)")
+
     write_workbook(rows_list, args.output,
                    internal_edges=i_edges, external_edges=e_edges,
-                   redirects=redirects)
+                   redirects=redirects, host_canonicalisation=host_canon)
     log.info("Wrote %d rows, %d internal edges, %d external edges, %d redirects to %s",
              len(rows_list), len(i_edges), len(e_edges), len(redirects), args.output)
     return 0
@@ -1912,6 +2075,11 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="Regex excluded from spider frontier (repeatable). "
                              "Any --exclude replaces the default exclude list "
                              "(which depends on --auth).")
+    parser.add_argument("--no-host-check", action="store_true",
+                        help="Skip the host-canonicalisation probe (spider mode). "
+                             "The probe requests the http/https x www/non-www "
+                             "variants of a few paths to check they all 301 to one "
+                             "canonical host in a single hop.")
     parser.add_argument("--check-external", action="store_true",
                         help="HEAD-check external URLs after spider crawl")
     parser.add_argument("--external-concurrency", type=int, default=8,
