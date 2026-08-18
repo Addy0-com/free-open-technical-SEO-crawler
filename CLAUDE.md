@@ -18,6 +18,7 @@ and summarise the findings** — don't just hand back a file path.
 | `examples/link-extraction/` | Standalone example of the generic CSS-selector extractor, applied to auditing nav + footer links. See its `README.md`. |
 | `examples/schema-audit/` | Standalone schema-markup-only audit: reads JSON-LD, Microdata and RDFa, checks Google's required properties, flags markup that earns no rich result. See its `README.md`. |
 | `docs/audit.md` | **Canonical** audit-pipeline reference (all `--render` checks, scoring, exit codes). |
+| `docs/client-audit-workflow.md` | **Read before building a client deliverable.** Gather order, workbook/tab column specs, and the judgement calls that produce wrong recommendations. |
 | `README.md` | **Canonical** CLI reference (modes, auth, flags, output columns). |
 | `docs/sample-reports/` | Generated sample output (quick crawl + full audit) from a synthetic demo site — show users what finished reports look like. |
 | `docs/google-apis.md` | How to get/scope `PSI_API_KEY` and `CRUX_API_KEY`. |
@@ -122,6 +123,26 @@ urls.txt --selector "footer a[href]" --attr href`. See
 `examples/link-extraction/README.md`. (Whole-site internal linking is already in
 the spider-mode `inlinks` sheet — this is for one region of the page.)
 
+### Client audit deliverable (a spreadsheet someone acts on)
+When the ask is "audit brand X" rather than "run a crawl", the crawl is step one
+of about four. Read [`docs/client-audit-workflow.md`](docs/client-audit-workflow.md)
+first — it has the gather order, the summary/detail tab column specs, and the
+judgement calls that reliably go wrong (bot-blocked links reported as broken,
+`Product` schema on a services business, quoting the Performance score without
+its caveat, marking a half-fixed item DONE).
+
+Client work lives in `clients/<brand>/` — `deliverables/`, `crawl/`, `inputs/`,
+`build/`, `archive/`. The whole folder is gitignored: it is real site data.
+
+### Structured data audit (schema only)
+`examples/schema-audit/audit_schema.py` reads JSON-LD, Microdata and RDFa,
+checks Google's required properties, and classifies each type by whether it can
+actually earn a rich result. Use it when the brief is schema-specific, or to go
+deeper than the crawl's `Structured Data Types` column.
+```bash
+python examples/schema-audit/audit_schema.py --sitemap https://example.com/sitemap.xml --format report
+```
+
 ### CI gate (pass/fail in pipelines)
 Add `--ci` plus thresholds; exit code **10** means the gate failed (distinct
 from 1 = runtime error). E.g. `--ci --ci-min-performance 80 --ci-max-404s 0`.
@@ -153,9 +174,21 @@ and library use need none of it.
   skipped and the `.xlsx` is rebuilt from the checkpoint.
 - **Shopify auth** (`--auth shopify`) signatures are short-lived; the run aborts
   on startup if expired. Regenerate from the store's Crawler Access settings.
-- **Outputs are gitignored** — `*.xlsx`, `*.jsonl`, and ad-hoc `*.csv` run data
-  are not tracked (sample reports are the exception). Only code + docs ship in
-  the template.
+- **Outputs are gitignored** — `*.xlsx`, `*.jsonl`, ad-hoc `*.csv` run data and
+  the whole of `clients/` are not tracked (sample reports are the exception).
+  Only code + docs ship in the template.
+- **Always pass `--check-external`** when the deliverable needs outbound link
+  status. Without it every external link records a blank status and three
+  response-code rows cannot be filled. Easiest flag to forget.
+- **Check for error rows after every crawl.** A URL whose fetch failed writes a
+  row with `Status Code` 0 rather than vanishing, but nothing warns you:
+  `grep -c '"Status Code": 0' <output>.jsonl`.
+- **The Performance score reads high by design.** No CPU throttling means TBT is
+  0ms everywhere and Speed Index is never collected — 40% of Lighthouse's mobile
+  weighting. Trust TTFB/LCP/CLS, not TBT; INP is never measurable in a lab. Use
+  `--psi-key` before quoting the number.
+- **Don't resume a crawl across a crawler change that adds a column.** Old
+  checkpoint rows lack the key and write blank, silently mixing schemas.
 
 ## Don't
 

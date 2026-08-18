@@ -253,13 +253,18 @@ Final URL, Redirect Hop Count, Indexability, Indexability Status,
 Canonical Link Element 1, Canonical Self-Match, Canonical Status,
 Meta Robots 1, X-Robots-Tag 1, Response Time (ms)
 
-**On-page:** Title 1 (+ Length + Pixel Width), Meta Description 1 (+ Length + Pixel Width), H1-1, H1-2, H2-1, H2 Count, Hreflang Tags, Body Content Hash
+**On-page:** Title 1 (+ Length + Pixel Width), Meta Description 1 (+ Length + Pixel Width), H1-1, H1-2, H1 Count, H2-1, H2 Count, Hreflang Tags, Body Content Hash
 
 **Product JSON-LD:** Product JSON-LD Present, Schema Name, Schema Price,
 Schema SKU, Schema Availability, og:title, og:image *(blank on non-product pages)*
 
-**Structured data (all JSON-LD `@type`s):** Structured Data Types,
-Has BreadcrumbList, Has LocalBusiness
+**Structured data (JSON-LD, Microdata and RDFa):** Structured Data Types,
+Structured Data Formats, Has BreadcrumbList, Has LocalBusiness
+
+`Structured Data Types` is the union of every `@type`, `itemtype` and `typeof`
+on the page, so the BreadcrumbList/LocalBusiness/Product checks fire whichever
+syntax a site uses. `Structured Data Formats` records which syntaxes were found.
+JSON-LD arrays and `@graph` are expanded at any nesting depth.
 
 **Tags & verification (on-page signals only):** GA4 Present, GTM Present,
 GSC Verification, Bing Verification *(detects the tag/meta, not account status)*
@@ -276,8 +281,17 @@ Is Isolated, Isolation Reason, Missing Viewport, No. Query String Keys
 **Duplicate detection (post-crawl):** Is Duplicate / Group Size for Title,
 Meta Description, H1, Title+MD, Path+Query, Body.
 
-Spider mode also writes three sheets: `inlinks`, `outlinks_external`,
-`redirects`.
+Spider mode also writes four sheets:
+
+| Sheet | Contents |
+|---|---|
+| `inlinks` | Every internal link: From/To URL, Anchor Text, Alt Text, Link Position, Rel Attribute, Follow, Image, CSS Path |
+| `outlinks_external` | Every external link, plus Status Code when `--check-external` is passed |
+| `redirects` | From URL, **HTTP Status Code** (what the requested URL itself returned), Redirect Chain, Hop Count, Final URL, Final Status Code |
+| `host_canonicalisation` | The four scheme x host variants (http/https, www/non-www) of the seed path and two sample pages, with a verdict per variant: temporary 302, explicit `:443` in the Location header, multi-hop chain, or two variants both answering 200 (duplicate content). Skip with `--no-host-check`. |
+
+`CSS Path` is a short selector locating the anchor in the template, e.g.
+`div#main>nav.menu>ul>li>a` — enough for whoever fixes a bad link to find it.
 
 Merge key for joining against existing crawl exports from other tools: **Address**.
 

@@ -19,3 +19,7 @@ __pycache__/
 /*.jsonl
 /*.csv
 /urls.txt
+
+# Client work — crawl output, deliverables and supplied material.
+# Never committed: this is real site data.
+/clients/
