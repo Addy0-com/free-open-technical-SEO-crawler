@@ -93,15 +93,17 @@ COLUMNS = [
 
 INLINKS_COLUMNS = [
     "From URL", "To URL", "Anchor Text", "Alt Text", "Link Position",
-    "Rel Attribute", "Follow",
+    "Rel Attribute", "Follow", "Image", "CSS Path",
 ]
 
 EXTERNAL_COLUMNS = [
     "From URL", "To URL", "Anchor Text", "Status Code", "Rel Attribute",
+    "Link Position", "Follow", "Image", "CSS Path",
 ]
 
 REDIRECT_COLUMNS = [
-    "From URL", "Redirect Chain", "Hop Count", "Final URL", "Final Status Code",
+    "From URL", "HTTP Status Code", "Redirect Chain", "Hop Count",
+    "Final URL", "Final Status Code",
 ]
 
 HOST_CANON_COLUMNS = [
@@ -403,6 +405,8 @@ class Link:
     rel: str           # comma-joined rel tokens
     nofollow: bool
     is_internal: bool
+    is_image: bool = False   # the anchor wraps an <img> rather than text
+    css_path: str = ""       # selector locating the anchor, for the dev fixing it
 
 
 def _link_position(a_tag) -> str:
@@ -425,6 +429,32 @@ def _link_position(a_tag) -> str:
         if name in ("main", "article") or role == "main":
             return "main-content"
     return "main-content"
+
+
+def _css_path(tag, max_depth: int = 6) -> str:
+    """A short CSS selector locating this element, e.g. div#main>ul.menu>a.
+
+    Enough for whoever fixes the link to find it in the template. Prefers an
+    id (unique and stable), then the first class, and stops at max_depth so the
+    selector stays readable rather than tracing the whole document.
+    """
+    parts: list[str] = []
+    node = tag
+    while node is not None and getattr(node, "name", None) and len(parts) < max_depth:
+        name = node.name.lower()
+        if name in ("[document]", "html"):
+            break
+        node_id = node.get("id")
+        if node_id:
+            parts.append(f"{name}#{node_id}")
+            break  # an id is unique, so no need to climb further
+        classes = node.get("class") or []
+        if classes:
+            parts.append(f"{name}.{classes[0]}")
+        else:
+            parts.append(name)
+        node = node.parent
+    return ">".join(reversed(parts))
 
 
 def extract_links(soup: BeautifulSoup, base_url: str,
@@ -472,6 +502,7 @@ def extract_links(soup: BeautifulSoup, base_url: str,
         out.append(Link(
             target=target, anchor=anchor, alt=alt, position=position,
             rel=rel_joined, nofollow=nofollow, is_internal=is_internal,
+            is_image=img is not None, css_path=_css_path(a),
         ))
     return out
 
@@ -984,6 +1015,7 @@ class FetchResult:
     external_links: list[Link]
     chain: list[str]                # ordered URLs traversed (first = original, last = final)
     final_status: int
+    first_status: int = 0           # what the requested URL itself returned
 
 
 async def async_fetch_one(client: httpx.AsyncClient, url: str,
@@ -1002,9 +1034,12 @@ async def async_fetch_one(client: httpx.AsyncClient, url: str,
     # trace at all in the output. Silent under-reporting is worse than a row
     # saying the fetch failed, so decode/parse errors are caught too, not just
     # httpx.HTTPError.
+    first_status = 0
     try:
         while True:
             r = await client.get(current, headers=headers)
+            if first_status == 0:
+                first_status = r.status_code
             if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
                 hop_count += 1
                 if hop_count > max_hops:
@@ -1030,12 +1065,14 @@ async def async_fetch_one(client: httpx.AsyncClient, url: str,
         return FetchResult(
             row=row, internal_links=internal_links, external_links=external_links,
             chain=chain, final_status=final_resp.status_code,
+            first_status=first_status,
         )
     except Exception as e:
         elapsed_ms = int((time.monotonic() - start) * 1000)
         row = _error_row(url, current, hop_count, elapsed_ms, e)
         return FetchResult(row=row, internal_links=[], external_links=[],
-                           chain=chain, final_status=0)
+                           chain=chain, final_status=0,
+                           first_status=first_status)
 
 
 # ---------- host canonicalisation ----------
@@ -1209,6 +1246,8 @@ def write_workbook(rows: list[dict], output: Path, *,
                 e.get("position", ""),
                 e.get("rel", ""),
                 "N" if e.get("nofollow") else "Y",
+                "Yes" if e.get("is_image") else "No",
+                e.get("css_path", ""),
             ])
 
     if external_edges is not None:
@@ -1221,6 +1260,10 @@ def write_workbook(rows: list[dict], output: Path, *,
                 e.get("anchor", ""),
                 e.get("status_code", ""),
                 e.get("rel", ""),
+                e.get("position", ""),
+                "N" if e.get("nofollow") else "Y",
+                "Yes" if e.get("is_image") else "No",
+                e.get("css_path", ""),
             ])
 
     if redirects is not None:
@@ -1229,6 +1272,7 @@ def write_workbook(rows: list[dict], output: Path, *,
         for r in redirects:
             ws4.append([
                 r.get("from_url", ""),
+                r.get("first_status", ""),
                 r.get("chain", ""),
                 r.get("hop_count", 0),
                 r.get("final_url", ""),
@@ -1627,6 +1671,7 @@ async def spider_crawl(
             if len(fr.chain) > 1 and final_norm != url:
                 redirect_records.append({
                     "from_url": url,
+                    "first_status": fr.first_status,
                     "chain": " > ".join(fr.chain),
                     "hop_count": len(fr.chain) - 1,
                     "final_url": final_url_raw,
@@ -1692,13 +1737,15 @@ async def spider_crawl(
             page_internal_edges = [
                 {"source": final_norm, "target": l.target, "anchor": l.anchor,
                  "alt": l.alt, "position": l.position, "rel": l.rel,
-                 "nofollow": l.nofollow}
+                 "nofollow": l.nofollow, "is_image": l.is_image,
+                 "css_path": l.css_path}
                 for l in fr.internal_links
             ]
             page_external_edges = [
                 {"source": final_norm, "target": l.target, "anchor": l.anchor,
                  "alt": l.alt, "position": l.position, "rel": l.rel,
-                 "nofollow": l.nofollow}
+                 "nofollow": l.nofollow, "is_image": l.is_image,
+                 "css_path": l.css_path}
                 for l in fr.external_links
             ]
             internal_edges.extend(page_internal_edges)
