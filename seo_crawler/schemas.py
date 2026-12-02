@@ -90,7 +90,7 @@ class CrawlAuthBearer(BaseModel):
 
 class CrawlAuthShopifyRfc9421(BaseModel):
     """Shopify Admin → Crawler Access — RFC 9421 HTTP Message Signatures.
-    Credentials are short-lived (~hours). The `expires=...` field inside
+    Credentials expire (3 months at most, set at creation). The `expires=...` field inside
     signature_input is validated on use; expired credentials fail the
     /v1/auth/test endpoint so users know to rotate in Shopify admin."""
     model_config = ConfigDict(frozen=True)

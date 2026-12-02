@@ -80,9 +80,15 @@ Do not split a deliverable into pre-audit and post-audit tabs. Clients find it
 confusing. One list, with `Status` carrying the history, then a single post-fix
 crawl tab once remediation is done.
 
-**Only mark `DONE` what has been re-crawled and verified.** A partially fixed
-item is `TO DO` with the progress noted in the description — marking it `DONE`
-loses the remainder.
+**Only mark `DONE` what has been re-crawled and verified.** Marking a partially
+fixed item `DONE` loses the remainder.
+
+**A partially fixed item is `In progress - <very short note>`,** not `TO DO`. The
+note says what moved and what is left, in a few words that fit the column without
+wrapping: `In progress - redirected, sync on the day`, `In progress - 4 of 476
+written`, `In progress - metadata done, bodies still match`. The full account goes
+in the description; the status has to be readable at a glance in a filtered view.
+`TO DO` means nothing has happened yet.
 
 ### Detail tab column specs
 
@@ -111,6 +117,59 @@ Summary rows point at their detail tab, and detail tabs open with a note
 explaining scope. Where a topic is covered by a separate document, cite it
 rather than duplicating: `Also see "brand accessibility audit.pdf" for the
 failing element snapshots.`
+
+### Disclose changes made during the audit window
+
+An audit that spans more than one crawl is normal, and so is fixing something
+urgent before the document ships — a live spam injection or a broken form should
+not wait on a deliverable. What is not acceptable is a client reading numbers
+that silently describe three different states of their site.
+
+Put a preface at the top of the summary tab, above the header row, before the
+sheet goes anywhere. It covers four things:
+
+1. **The dates.** Which crawl is the baseline, which is the re-crawl, and what
+   else fed in — a dedicated scan, a schema run, live checks.
+2. **What you changed, and why it could not wait.** Name each fix and say who
+   made it. Anything remediated mid-audit keeps the original finding *and* the
+   verified current state on one row, so the history is not lost.
+3. **What only looks like it changed.** Counts that moved because the crawl got
+   better — a flag not passed the first time, a column that did not exist, a
+   defect since fixed — are better measurement, not site changes. Say so, or the
+   client reads them as regressions.
+4. **What genuinely got worse.** A regression between crawls belongs in the
+   preface as well as its own row. It is the one thing a reader must not skim.
+
+**Denominators move between crawls, and that is not an error.** If the baseline
+saw 64 HTML pages and the re-crawl 65, both are right for their date. State the
+reason in the preface and leave the row figures alone. Establish *why* the count
+moved before writing it up: a page added to the site and a page the baseline lost
+to a crawler defect look identical in a diff and mean opposite things.
+
+**An analytics fix needs a warning, not just a tick.** Removing a duplicate GA4
+tag roughly halves recorded pageviews and makes bounce rate look worse from that
+date. That instruction goes in the preface, not only in the row — the person
+reading the GA4 numbers next month is not the person reading this sheet today.
+
+### Proofread the consolidated list before it ships
+
+Flattening a baseline pass and a follow-up pass into one list produces the same
+finding two or three times, worded differently each time. It is the most visible
+flaw an otherwise good sheet can have. Read the list by Category and merge:
+
+- **One finding, one row.** A baseline row, a later re-measurement of the same
+  thing, and a risk-framed restatement of it are one row — the count carries the
+  movement (`3 (was 1)`) and the description carries both readings.
+- **Keep cross-listings, but label them.** A finding that genuinely belongs to
+  two categories — heading structure is Content *and* Accessibility, viewport is
+  Page Experience *and* Accessibility — stays in both, with each copy saying
+  `Also listed under X` and the fix written out once.
+- **One row per action, not per source.** Three Search Console rows covering
+  verification, sitemap submission and the manual-action check are one row too
+  many, unless each is genuinely a separate job for a different person.
+- **Check tense against Status.** A row whose Description says a fix was made
+  while its Recommendation still tells the client to make it reads as unproofed.
+  Once an item is DONE, the Recommendation becomes verification.
 
 ### Scope: what belongs in an SEO audit
 
@@ -194,7 +253,65 @@ regression — annotate the date and warn whoever reads the numbers next.
 
 ---
 
-## 4. Reproducibility
+## 4. Re-crawl after remediation
+
+The deliverable is not finished when it ships. Someone works the TO DO list and
+the audit has to be re-run to close it out. That run is a **comparison**, not a
+fresh audit, so it does not get fresh choices.
+
+**Archive the previous run, then repeat the original command exactly.** Same
+mode, same seed, same flags. A re-crawl that adds or drops a flag measures a
+different thing and the diff stops meaning anything — `--check-external` is the
+one usually forgotten, and its absence silently blanks every outbound status.
+
+```bash
+mkdir -p clients/<brand>/archive/$(date +%F)
+mv clients/<brand>/crawl/* clients/<brand>/archive/$(date +%F)/
+# then the identical gather command from § 1
+```
+
+**Never resume into the previous checkpoint.** `<output>.jsonl` is keyed by URL
+and skips what it already has, so a resume returns the *old* measurements for
+every fixed page. Move it aside, as above, and crawl fresh.
+
+**Diff the runs before rewriting any row.** Rows move for two different reasons
+and only one of them is remediation:
+
+```bash
+python - <<'PY'
+import json
+def load(p): return {r["Address"]: r for r in map(json.loads, open(p))}
+a = load("clients/<brand>/archive/<date>/audit.xlsx.jsonl")
+b = load("clients/<brand>/crawl/audit.xlsx.jsonl")
+for url in sorted(a | b):
+    x, y = a.get(url), b.get(url)
+    if not x: print("NEW    ", url); continue
+    if not y: print("GONE   ", url); continue
+    for k in ("Status Code", "Indexability", "Title 1", "H1-1"):
+        if x.get(k) != y.get(k):
+            print(f"{k:14} {url}\n    was {x.get(k)!r}\n    now {y.get(k)!r}")
+PY
+```
+
+A field that changed because the *crawler* changed is not a fix. Check the
+NEW/GONE lines against the crawler's own history before reporting either as a
+site change: a page that appears because a fetch defect was fixed is not a new
+page, and a page that vanishes because the crawl was capped is not a deletion.
+
+**Know what a re-crawl cannot close.** It re-measures anything in the crawl and
+the render pass. It says nothing about a manual action, GSC or Bing
+verification, field Core Web Vitals, colour contrast, keyboard operation, or
+anything checked once by hand in a browser. Those rows keep their previous
+Status until someone re-checks them at source; do not let a clean crawl imply
+they cleared.
+
+**Update the shipped sheet, not a new one.** One list, `Status` carrying the
+movement, `DONE` only where the re-crawl actually verified it, and a partially
+fixed item `In progress - <short note>` with the remainder named. Then re-read
+the preface from § 2: it now describes a third state of the site, so its dates, its fixed list and
+its regressions all need to say so.
+
+## 5. Reproducibility
 
 Commit the tooling before shipping figures. A client audit whose numbers cannot
 be regenerated is a liability, and crawls cannot be repeated after the site

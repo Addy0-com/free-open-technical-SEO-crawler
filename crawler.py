@@ -70,7 +70,8 @@ COLUMNS = [
     "Structured Data Types", "Structured Data Formats",
     "Has BreadcrumbList", "Has LocalBusiness",
     # Tags & verification (on-page signals only)
-    "GA4 Present", "GTM Present", "GSC Verification", "Bing Verification",
+    "GA4 Present", "GTM Present", "Google Tag IDs",
+    "GSC Verification", "Bing Verification",
     # Performance hints (head)
     "Has Preconnect", "Has Font Preload", "Legacy Polyfill",
     # Security headers
@@ -280,6 +281,95 @@ def load_auth(name: str) -> AuthStrategy:
     if name == "shopify":
         return ShopifyAuth.from_env()
     raise SystemExit(f"Unknown --auth value: {name!r}. Expected: none, shopify.")
+
+
+# ---------- storefront password (pre-launch / staging stores) ----------
+
+def storefront_base_url(args) -> Optional[str]:
+    """Origin to authenticate against, from whichever source flag the mode uses."""
+    if getattr(args, "seed", None):
+        return args.seed[0]
+    if getattr(args, "sitemap", None):
+        return args.sitemap
+    if getattr(args, "input", None):
+        try:
+            for line in Path(args.input).read_text().splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    return line
+        except OSError:
+            return None
+    return None
+
+
+async def _storefront_is_gated(origin: str, headers: dict[str, str],
+                               timeout: float) -> bool:
+    """True if the storefront redirects to its /password gate."""
+    probe = {k: v for k, v in headers.items() if k.lower() != "cookie"}
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        try:
+            resp = await client.get(f"{origin}/", headers=probe)
+        except httpx.HTTPError:
+            return False
+    loc = resp.headers.get("location", "")
+    return resp.status_code in (301, 302, 303, 307, 308) and "/password" in loc
+
+
+async def _storefront_login_async(origin: str, password: str,
+                                  headers: dict[str, str], timeout: float) -> str:
+    """POST the password form and return a Cookie header granting access.
+
+    Do not look for a cookie by name. Shopify used to hand out
+    `storefront_digest`; current stores carry the session in
+    `_shopify_essential`, and the name will change again. Success is decided by
+    behaviour instead: log in, ask for the homepage, and see whether the gate
+    still redirects us. That test survives any future rename.
+    """
+    form = {"form_type": "storefront_password", "utf8": "\u2713", "password": password}
+    post_headers = {k: v for k, v in headers.items() if k.lower() != "cookie"}
+    post_headers["Referer"] = f"{origin}/password"
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        resp = await client.post(f"{origin}/password", data=form, headers=post_headers)
+        check = await client.get(f"{origin}/", headers=post_headers)
+        gated = (check.status_code in (301, 302, 303, 307, 308)
+                 and "/password" in check.headers.get("location", ""))
+        cookies = "; ".join(f"{c.name}={c.value}" for c in client.cookies.jar)
+    if gated or not cookies:
+        raise SystemExit(
+            f"Storefront password rejected by {origin} "
+            f"(login returned HTTP {resp.status_code}, homepage still gated). "
+            f"Check the password under Online Store > Preferences > Store access (Private mode). "
+            f"Note this is the storefront password, not the Shopify admin login."
+        )
+    return cookies
+
+
+def storefront_login(origin: str, password: str, headers: dict[str, str],
+                     timeout: float = 30.0) -> Optional[str]:
+    """Sign in to a password-protected storefront and return its session cookies.
+
+    Shopify gates a pre-launch store behind a form at /password. The RFC 9421
+    Crawler Access signature does not open it -- that bypasses the bot rate
+    limiter, not the password. Posting the form yields a session cookie
+    (whatever Shopify currently names it) which every later request carries.
+    Shopify's admin calls this setting Private mode, under Online Store >
+    Preferences > Store access; older docs and the mobile app say Password
+    protection.
+
+    Returns None when the store has no password gate, so the setting can be
+    left in .env without breaking crawls of unprotected stores.
+    """
+    p = urlparse(origin)
+    if not p.netloc:
+        raise SystemExit(f"Cannot derive a store origin from {origin!r} for --storefront-password.")
+    origin = f"{p.scheme or 'https'}://{p.netloc}"
+
+    async def _run() -> Optional[str]:
+        if not await _storefront_is_gated(origin, headers, timeout):
+            return None
+        return await _storefront_login_async(origin, password, headers, timeout)
+
+    return asyncio.run(_run())
 
 
 # ---------- URL + scope helpers ----------
@@ -679,14 +769,31 @@ def _has_schema_type(types: list[str], needle: str) -> bool:
 
 # ---------- analytics / verification tags (on-page signals only) ----------
 
-_GA4_RE = re.compile(r"gtag/js\?id=G-|googletagmanager\.com/gtag|\bG-[A-Z0-9]{8,}\b")
+# A GA4 property is identified by a G- measurement ID, and nothing else is.
+# Do not match the bare loader URL: googletagmanager.com/gtag serves Google Ads
+# (AW-), the Google tag (GT-) and Floodlight (DC-) from the same path, so an
+# Ads-only store reads as GA4 if you match the host. Cost a real migration a
+# false positive — a store with no GA4 at all reported it on one page.
+_GA4_RE = re.compile(r"gtag/js\?id=G-|\bG-[A-Z0-9]{8,}\b")
 _GTM_RE = re.compile(r"googletagmanager\.com/gtm\.js|\bGTM-[A-Z0-9]{4,}\b")
+
+# Every Google tag ID on the page, whatever the product. Reported verbatim so
+# the booleans above can be checked, and so a domain migration can prove the
+# same property carried across rather than a new one being created.
+_TAG_ID_RE = re.compile(r"\b(?:G-[A-Z0-9]{8,}|GT-[A-Z0-9]{6,}|GTM-[A-Z0-9]{4,}"
+                        r"|AW-\d{6,}|DC-\d{6,})\b")
 
 
 def detect_trackers(soup: BeautifulSoup) -> dict:
     """Presence of common analytics + search-engine verification signals that
     live in the page HTML. Detects the tag/meta only — not whether the account
-    is verified or the tag actually reports data."""
+    is verified or the tag actually reports data.
+
+    Raw HTML only, so anything loaded inside a sandboxed container is invisible
+    here: Shopify Customer Events / web pixels and server-side tagging both
+    report to Analytics without leaving an ID in the document. Absence is
+    evidence about the markup, not proof that a site has no analytics.
+    """
     blob = " ".join(
         (s.get("src") or "") + " " + (s.string or "")
         for s in soup.find_all("script")
@@ -694,6 +801,7 @@ def detect_trackers(soup: BeautifulSoup) -> dict:
     return {
         "ga4": bool(_GA4_RE.search(blob)),
         "gtm": bool(_GTM_RE.search(blob)),
+        "tag_ids": sorted(set(_TAG_ID_RE.findall(blob))),
         "gsc": soup.find("meta", attrs={"name": "google-site-verification"}) is not None,
         "bing": soup.find("meta", attrs={"name": "msvalidate.01"}) is not None,
     }
@@ -808,7 +916,8 @@ def _parse_soup_fields(soup: Optional[BeautifulSoup]) -> dict:
             "product_fields": {"present": False, "name": "", "price": "", "sku": "", "availability": ""},
             "schema_types": [], "schema_formats": [],
             "has_breadcrumb": False, "has_localbusiness": False,
-            "ga4": False, "gtm": False, "gsc": False, "bing": False,
+            "ga4": False, "gtm": False, "tag_ids": [],
+            "gsc": False, "bing": False,
             "preconnect": False, "font_preload": False, "polyfill": False,
             "is_paginated": False, "missing_viewport": True,
         }
@@ -841,6 +950,7 @@ def _parse_soup_fields(soup: Optional[BeautifulSoup]) -> dict:
         "has_breadcrumb": _has_schema_type(schema_types, "BreadcrumbList"),
         "has_localbusiness": _has_schema_type(schema_types, "LocalBusiness"),
         "ga4": trackers["ga4"], "gtm": trackers["gtm"],
+        "tag_ids": trackers["tag_ids"],
         "gsc": trackers["gsc"], "bing": trackers["bing"],
         "preconnect": head_hints["preconnect"],
         "font_preload": head_hints["font_preload"],
@@ -944,6 +1054,7 @@ def _build_row(url: str, final_resp: httpx.Response, hop_count: int,
     row["Has LocalBusiness"] = "Y" if f["has_localbusiness"] else "N"
     row["GA4 Present"] = "Y" if f["ga4"] else "N"
     row["GTM Present"] = "Y" if f["gtm"] else "N"
+    row["Google Tag IDs"] = ", ".join(f["tag_ids"])
     row["GSC Verification"] = "Y" if f["gsc"] else "N"
     row["Bing Verification"] = "Y" if f["bing"] else "N"
     row["Has Preconnect"] = "Y" if f["preconnect"] else "N"
@@ -2088,6 +2199,11 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="Auth strategy. none: plain HTTP. "
                              "shopify: RFC 9421 signatures from Shopify admin "
                              "(reads SHOPIFY_SIGNATURE* env vars).")
+    parser.add_argument("--storefront-password", default=None,
+                        help="Password for a pre-launch/staging Shopify storefront "
+                             "in Private mode (the /password gate). Signs in once and "
+                             "carries the session cookie for the whole crawl. Composes "
+                             "with --auth. Env: SHOPIFY_STOREFRONT_PASSWORD.")
     parser.add_argument("--input", type=Path,
                         help="URL list file (list mode)")
     parser.add_argument("--sitemap",
@@ -2223,6 +2339,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     headers.setdefault("Accept-Language",
                        os.getenv("CRAWLER_ACCEPT_LANGUAGE", "en-GB,en;q=0.9"))
+
+    storefront_pw = args.storefront_password or os.getenv("SHOPIFY_STOREFRONT_PASSWORD")
+    if storefront_pw:
+        base = storefront_base_url(args)
+        if not base:
+            raise SystemExit("--storefront-password needs --seed, --sitemap or --input "
+                             "to know which store to sign in to.")
+        cookie = storefront_login(base, storefront_pw, headers, timeout=args.timeout)
+        if cookie:
+            headers["Cookie"] = (f"{headers['Cookie']}; {cookie}"
+                                 if headers.get("Cookie") else cookie)
+            log.info("Storefront password accepted for %s", urlparse(base).netloc)
+        else:
+            log.info("%s has no password gate; --storefront-password not needed",
+                     urlparse(base).netloc)
 
     if args.mode == "list":
         exit_code = run_list_mode(args, headers, log)

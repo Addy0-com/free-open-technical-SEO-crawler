@@ -24,7 +24,7 @@ base crawl. Core Web Vitals field metrics (incl. **INP**) need a
 | Item | Status | Where / note |
 |---|---|---|
 | Google Search Console verified | 🟡 **(new)** | `GSC Verification` — detects the `google-site-verification` meta only, not account status |
-| Google Analytics (GA4) installed | 🟡 **(new)** | `GA4 Present` / `GTM Present` — tag presence, not whether it reports |
+| Google Analytics (GA4) installed | 🟡 **(new)** | `GA4 Present` / `GTM Present` / `Google Tag IDs` — tag presence, not whether it reports. `GA4 Present` needs a `G-` ID; the shared gtag loader also serves Ads and the Google tag |
 | Bing Webmaster Tools | 🟡 **(new)** | `Bing Verification` — `msvalidate.01` meta presence |
 | IndexNow configured | ⛔ | Not reliably page-detectable |
 
@@ -118,7 +118,7 @@ Playwright, plus Python stdlib (`json`, `urllib.robotparser`, `ssl`).
 
 ### Tier 1 — base-crawl additions ✅ done (this pass)
 - **Generic structured-data types** → `Structured Data Types`, `Has BreadcrumbList`, `Has LocalBusiness` (generalised the JSON-LD parser).
-- **Verification + analytics tags** → `GA4 Present`, `GTM Present`, `GSC Verification`, `Bing Verification`.
+- **Verification + analytics tags** → `GA4 Present`, `GTM Present`, `Google Tag IDs`, `GSC Verification`, `Bing Verification`.
 - **Surface INP** → field INP now flows from `psi.py` into the report, CSV and per-page table.
 - **Head perf hints** → `Has Preconnect`, `Has Font Preload`, `Legacy Polyfill`.
 

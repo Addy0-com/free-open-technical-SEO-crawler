@@ -126,10 +126,20 @@ the spider-mode `inlinks` sheet — this is for one region of the page.)
 ### Client audit deliverable (a spreadsheet someone acts on)
 When the ask is "audit brand X" rather than "run a crawl", the crawl is step one
 of about four. Read [`docs/client-audit-workflow.md`](docs/client-audit-workflow.md)
-first — it has the gather order, the summary/detail tab column specs, and the
+first — it has the gather order, the summary/detail tab column specs, the
+disclosure preface an audit needs when you fixed something mid-window, and the
 judgement calls that reliably go wrong (bot-blocked links reported as broken,
 `Product` schema on a services business, quoting the Performance score without
-its caveat, marking a half-fixed item DONE).
+its caveat, marking a half-fixed item DONE, shipping one finding as three rows).
+
+When the ask is to **close out an audit already shipped** — "did the fixes
+work", a post-implementation crawl — go to that doc's § 4. The short version:
+archive the previous run, repeat the original gather command *exactly* (a
+dropped `--check-external` makes the diff meaningless), never resume into the
+old checkpoint, diff the two `.jsonl` runs before rewriting a row, and update
+the existing sheet's `Status` rather than starting a second one. A re-crawl
+cannot close manual actions, console verification, field CWV, colour contrast
+or keyboard operation — those rows keep their Status until re-checked at source.
 
 Client work lives in `clients/<brand>/` — `deliverables/`, `crawl/`, `inputs/`,
 `build/`, `archive/`. The whole folder is gitignored: it is real site data.
@@ -172,8 +182,10 @@ and library use need none of it.
 - **Resumable**: every URL is checkpointed to `<output>.jsonl` before the next
   request. Re-run the **same** command after an interruption — done URLs are
   skipped and the `.xlsx` is rebuilt from the checkpoint.
-- **Shopify auth** (`--auth shopify`) signatures are short-lived; the run aborts
-  on startup if expired. Regenerate from the store's Crawler Access settings.
+- **Shopify auth** (`--auth shopify`) signatures expire (3 months at most, no
+  renewal); the run aborts on startup if expired. Create a new one under Online
+  Store > Preferences > Crawler access. A store in Private mode also needs
+  `--storefront-password`; the signature does not open the password page.
 - **Outputs are gitignored** — `*.xlsx`, `*.jsonl`, ad-hoc `*.csv` run data and
   the whole of `clients/` are not tracked (sample reports are the exception).
   Only code + docs ship in the template.

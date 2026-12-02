@@ -59,6 +59,16 @@ Lightweight single-operator crawler. Three source modes, two auth strategies.
 | `none` (default) | `--auth none` | Plain HTTP. Sends `User-Agent`, `Accept`, `Accept-Language`. |
 | `shopify` | `--auth shopify` | RFC 9421 HTTP Message Signatures from Shopify admin → **Crawler Access**. Bypasses the Shopify storefront bot rate limiter. Reads `SHOPIFY_SIGNATURE*` env vars; aborts on startup if the signature is expired. |
 
+**Pre-launch stores — `--storefront-password` / `SHOPIFY_STOREFRONT_PASSWORD`.**
+A Shopify store in **Private mode** (Online Store > Preferences > Store access;
+older docs and the mobile app call it Password protection) serves only its
+password page to every visitor. Crawler Access signatures don't open it: they
+get past the bot rate limiter, not the password. Pass the storefront password,
+which is the one shoppers would type and not the admin login. The crawler signs
+in once and sends the session cookie with every request. It works with either
+`--auth` value. If the store turns out not to be private, the crawler logs that
+and carries on, so the setting can stay in `.env`.
+
 The two axes are independent — you can spider a Shopify store (`--mode spider --auth shopify`), pull a sitemap from a generic site (`--mode sitemap --auth none`), etc.
 
 When `--auth shopify` is selected, a Shopify-specific default exclude list is
@@ -95,9 +105,9 @@ CRAWLER_ACCEPT_LANGUAGE=en-GB,en;q=0.9
 ### Shopify setup
 
 1. Open Shopify admin for the store.
-2. Go to **Online Store → Preferences → Crawler Access** (wording may vary;
-   it's the section with three copy buttons labelled **Signature**,
-   **Signature-Input**, **Signature-Agent**).
+2. Go to **Online Store → Preferences → Crawler access → Create signature**.
+   Give it a name, choose the domain to crawl and a **Valid for** period, then
+   copy the **Signature**, **Signature-Input** and **Signature-Agent** values.
 3. Paste each into `.env`:
 
 ```
@@ -107,7 +117,8 @@ SHOPIFY_SIGNATURE_AGENT="https://shopify.com"
 ```
 
 Notes:
-- Values are short-lived. The `expires=` timestamp inside `Signature-Input`
+- Each signature covers one domain and lasts at most 3 months. It can't be
+  renewed, so create a new one when it expires. The `expires=` timestamp inside `Signature-Input`
   is parsed on startup and the script aborts with a clear error if already
   expired. A mid-crawl expiry is caught and the checkpoint is preserved.
 - `Signature-Agent` is an RFC 8941 sf-string — the header on the wire must
@@ -213,7 +224,9 @@ python crawler.py --mode spider \
   --check-external
 ```
 
-With Shopify auth, just add `--auth shopify` to any of the above.
+With Shopify auth, just add `--auth shopify` to any of the above. For a store
+in Private mode, add `--storefront-password '<password>'` (or set
+`SHOPIFY_STOREFRONT_PASSWORD`).
 
 ### Common flags
 
@@ -267,7 +280,15 @@ syntax a site uses. `Structured Data Formats` records which syntaxes were found.
 JSON-LD arrays and `@graph` are expanded at any nesting depth.
 
 **Tags & verification (on-page signals only):** GA4 Present, GTM Present,
-GSC Verification, Bing Verification *(detects the tag/meta, not account status)*
+Google Tag IDs, GSC Verification, Bing Verification *(detects the tag/meta, not
+account status)*
+
+`Google Tag IDs` lists every Google tag ID in the HTML — `G-` (GA4), `GT-`
+(Google tag), `GTM-` (Tag Manager), `AW-` (Ads), `DC-` (Floodlight) — so the
+booleans can be checked and a domain migration can prove the same property
+carried across. `GA4 Present` requires a `G-` ID: the `googletagmanager.com/gtag`
+loader alone is not GA4, because Ads and the Google tag load from that same path.
+Raw HTML only, so a sandboxed web pixel or server-side tagging leaves no ID here.
 
 **Performance hints (head):** Has Preconnect, Has Font Preload, Legacy Polyfill
 
